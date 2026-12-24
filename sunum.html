@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaGuard SCADA v2.0 — Final Sunumu (Slaytlar)</title>
+  <style>
+    :root {
+      --bg: #06101d;
+      --surface: #0c1b2e;
+      --card: #12253e;
+      --border: rgba(56, 189, 248, 0.2);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --cyan-d: #0284c7;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --mono: 'Cascadia Code', Consolas, ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      overflow: hidden;
+    }
+
+    /* Üst Sunum Çubuğu */
+    .deck-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 54px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: rgba(6, 16, 29, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .deck-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .deck-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .deck-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      font-family: inherit;
+      transition: all 0.16s ease;
+    }
+    .btn:hover { background: #183252; border-color: var(--cyan); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #fff;
+    }
+    .btn-active {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+
+    /* İlerleme Çubuğu */
+    .progress-track {
+      position: fixed;
+      top: 54px; left: 0; right: 0;
+      height: 3px;
+      background: rgba(148, 163, 184, 0.14);
+      z-index: 49;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 9%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #10b981);
+      transition: width 0.28s ease;
+    }
+
+    /* Slayt Sahnesi */
+    .stage {
+      position: fixed;
+      top: 57px; left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 28px 66px;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(14, 165, 233, 0.16), transparent 40%),
+        radial-gradient(circle at 88% 85%, rgba(16, 185, 129, 0.12), transparent 40%),
+        linear-gradient(rgba(56, 189, 248, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.028) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+      transition: bottom 0.25s ease;
+    }
+
+    body.notes-open .stage {
+      bottom: 185px;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1200px;
+      height: 100%;
+      max-height: 675px;
+      background: linear-gradient(160deg, rgba(12, 27, 46, 0.96), rgba(7, 17, 30, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      padding: 38px 46px;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      animation: slideIn 0.24s ease;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.992); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .slide-kicker {
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    .slide h1 {
+      font-size: clamp(2rem, 3.6vw, 3.1rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    .slide h2 {
+      font-size: clamp(1.5rem, 2.5vw, 2.15rem);
+      font-weight: 800;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+      margin-bottom: 12px;
+    }
+
+    .lead {
+      font-size: clamp(0.95rem, 1.3vw, 1.14rem);
+      color: var(--muted);
+      max-width: 820px;
+      line-height: 1.55;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin: 12px 0;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    /* Grid & Kartlar */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+
+    .card {
+      background: rgba(18, 37, 62, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .card h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card p, .card li {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .card li::before {
+      content: '▸ ';
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .stat-box {
+      background: rgba(18, 37, 62, 0.9);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent, var(--cyan));
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .stat-num {
+      font-family: var(--mono);
+      font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+      font-weight: 800;
+      color: var(--accent, var(--cyan));
+      line-height: 1.1;
+    }
+
+    .stat-lbl {
+      font-size: 0.83rem;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--text);
+    }
+
+    .stat-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 22px;
+    }
+
+    .hero-pill {
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+
+    /* Tablo */
+    table.deck-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    table.deck-table th, table.deck-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      text-align: left;
+    }
+    table.deck-table th {
+      color: var(--cyan);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(6, 16, 29, 0.65);
+    }
+    .tag-old { color: #fca5a5; }
+    .tag-new { color: #34d399; font-weight: 700; }
+
+    /* Bar Grafikleri */
+    .bar-list { display: flex; flex-direction: column; gap: 11px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 185px 1fr 64px;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.86rem;
+    }
+    .bar-track {
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* Alt Navigasyon */
+    .nav-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(12, 27, 46, 0.94);
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      transition: bottom 0.25s ease;
+    }
+
+    body.notes-open .nav-dock {
+      bottom: 196px;
+    }
+
+    .slide-counter {
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--cyan);
+      min-width: 62px;
+      text-align: center;
+    }
+
+    /* Konuşmacı Notları Çekmecesi */
+    .notes-drawer {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      height: 185px;
+      z-index: 45;
+      background: rgba(7, 15, 27, 0.98);
+      border-top: 2px solid var(--cyan-d);
+      padding: 14px 28px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    body.notes-open .notes-drawer {
+      display: flex;
+    }
+
+    .notes-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--cyan);
+    }
+
+    .notes-body {
+      font-size: 0.94rem;
+      color: #e2e8f0;
+      line-height: 1.58;
+      overflow-y: auto;
+    }
+
+    .notes-tip {
+      color: #34d399;
+      font-weight: 600;
+    }
+
+    /* PDF / Yazdırma Desteği (Ctrl+P -> Her slayt 1 yatay sayfa!) */
+    @media print {
+      @page { size: landscape; margin: 0; }
+      html, body { overflow: visible; height: auto; background: #06101d; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .deck-bar, .progress-track, .nav-dock, .notes-drawer { display: none !important; }
+      .stage { position: static; display: block; padding: 0; background: none; }
+      .slide {
+        display: flex !important;
+        width: 100vw;
+        height: 100vh;
+        max-width: none;
+        max-height: none;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .slide { padding: 22px 20px; overflow-y: auto; }
+      .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ÜST SUNUM KONTROL ÇUBUĞU -->
+  <header class="deck-bar">
+    <div class="deck-brand">
+      <span>💧 AquaGuard SCADA</span>
+      <span class="deck-badge">v2.0 Final Sunumu</span>
+    </div>
+    <div class="deck-controls">
+      <a class="btn btn-primary" href="index.html">🗺️ Canlı SCADA Demo</a>
+      <button class="btn" id="btnNotes" title="Kısayol: N">🎤 Konuşmacı Notları (N)</button>
+      <button class="btn" id="btnPrint">🖨️ PDF Kaydet</button>
+      <button class="btn" id="btnFull" title="Kısayol: F">⛶ Tam Ekran</button>
+    </div>
+  </header>
+
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+  <main class="stage">
+    <!-- ==================== SLAYT 1: KAPAK ==================== -->
+    <section class="slide active" data-time="0:25"
+      data-notes="Merhaba hocam, arkadaşlar. İlk sürümde basit 2 sensörlü olarak geliştirdiğimiz Akıllı Su Şebekesi Sızıntı Tespiti projemizi, gerçek belediye mühendisliği problemlerini çözecek şekilde AquaGuard SCADA v2.0 Dijital İkiz sistemine dönüştürdük. Bugün 5 dakikada mühendislik mimarisini, yapay zeka performans sıçramasını ve ardından canlı şehir şebekesi demomuzu göstereceğim.">
+      <div>
+        <div class="slide-kicker">MÜHENDİSLİĞE GİRİŞ • BİLİŞİM SİSTEMLERİ MÜHENDİSLİĞİ FİNAL PROJESİ</div>
+      </div>
+      <div class="slide-body">
+        <h1>Akıllı Su Şebekesi Sızıntı Tespiti<br /><span style="color:var(--cyan);">ve SCADA Dijital İkizi (v2.0)</span></h1>
+        <p class="lead">
+          6 parametreli 100 karar ağaçlı Random Forest yapay zeka motoru, yanlış alarm koruması,
+          otomatik vana izolasyonu ve Hastane Ring yedekleme hattıyla uçtan uca akıllı su yönetimi.
+        </p>
+        <div class="pill-row">
+          <span class="hero-pill">🧠 %99.38 Doğruluk (4 Sınıf)</span>
+          <span class="hero-pill">🛡️ %0 Sensör Yanlış Alarmı</span>
+          <span class="hero-pill">🏥 Hastane Ring Kesintisiz Su</span>
+          <span class="hero-pill">⚡ &lt; 1 ms Gerçek Zamanlı Analiz</span>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>AquaGuard SCADA v2.0 • github.com/ltkwakeuq/akilli-su-sebekesi</span>
+        <span>Klavye: ← / → Slayt Geçişi • N: Konuşmacı Notları • F: Tam Ekran</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 2: PROBLEM TANIMI ==================== -->
+    <section class="slide" data-time="0:40"
+      data-notes="Önce çözdüğümüz iki katmanlı probleme bakalım. Sahada yer altı boru kaçakları haftalarca fark edilmiyor ve şehir sularının %30 ila %40'ı boşa akıyor. İkinci problem ise bizim ilk sürümümüzde (v1) fark ettiğimiz mühendislik boşluğuydu: sadece Basınç ve Debi'ye bakan bir model 3 gerçek hayat senaryosunda hata yapıyor — akşam 19:30 yoğun kullanımında yanlış alarm veriyor, gece 03:15'teki küçük sızıntıyı kaçırıyor ve sensör kopunca patlak sanabiliyor.">
+      <div>
+        <div class="slide-kicker">01 • PROBLEM TANIMI &amp; İLK SÜRÜMÜN KÖR NOKTALARI</div>
+        <h2>Sadece Basınç ve Debi Neden Yetmiyor?</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="stat-box" style="--accent:#ef4444;">
+            <div class="stat-num">%30–40</div>
+            <div class="stat-lbl">Şehir Şebekelerinde Kayıp-Kaçak Oranı</div>
+            <div class="stat-sub">Yer altı sızıntıları yüzeye çıkana kadar haftalarca milyonlarca ton temiz su ve terfi enerjisi israf oluyor.</div>
+          </div>
+          <div class="stat-box" style="--accent:#f59e0b;">
+            <div class="stat-num">3 Kör Nokta</div>
+            <div class="stat-lbl">2 Parametreli İlk Sürümün (v1) Sınırları</div>
+            <div class="stat-sub">Gerçek şehir şebekesi sabit değildir; gün içi tüketim saatleri, boru yaşı ve sensör arızaları 2B uzayda çakışır.</div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="card" style="border-top:3px solid var(--amber);">
+            <h3>🚿 Akşam 19:30 Pik Kullanım</h3>
+            <p>Herkes eve dönünce debi 80 L/sn'ye çıkar. Sadece basınç-debi bakan eski v1 bunu <strong>patlak sanıp yanlış alarm</strong> üretir.</p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--cyan);">
+            <h3>🌙 Gece 03:15 Gizli Sızıntı</h3>
+            <p>Gece normal debi ~15 L/sn iken +16 L/sn'lik kaçak toplamı 31 L/sn yapar. Gündüz normaline benzediği için <strong>eski v1 bunu kaçırır</strong>.</p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--purple);">
+            <h3>🔧 Bozuk Sensör Riski</h3>
+            <p>Basınç sensörü kopup 0.2 Bar raporladığında doğrulama yoksa sistem <strong>tüm mahallenin suyunu boşuna kesebilir</strong>.</p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>01 • Problem Analizi</span>
+        <span>Slayt 2 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 3: v1 -> v2 EVRİM ==================== -->
+    <section class="slide" data-time="0:40"
+      data-notes="Bu tabloda projemizi ilk sunumdan (v1) bugünkü v2 seviyesine nasıl taşıdığımız net görünüyor. Girdiyi 2'den 6'ya, sınıflandırmayı 2'den 4'e çıkardık. Basit iki kaydırma çubuklu arayüz yerine 5 DMA bölgeli canlı bir SCADA dijital ikizi kurduk ve sadece uyarı veren değil, motorlu vana kapatıp hastaneyi Ring hattan besleyen aktif müdahale yeteneği ekledik.">
+      <div>
+        <div class="slide-kicker">02 • MÜHENDİSLİK EVRİMİ</div>
+        <h2>İlk Sürümden (v1) AquaGuard SCADA v2.0'a Geçiş</h2>
+      </div>
+      <div class="slide-body">
+        <div class="card" style="padding:0; overflow:hidden;">
+          <table class="deck-table">
+            <thead>
+              <tr>
+                <th>Mühendislik Boyutu</th>
+                <th>İlk Sürüm (v1 — Prototip)</th>
+                <th>Yeni Sürüm (v2 — AquaGuard SCADA)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Sensör Girdisi</strong></td>
+                <td class="tag-old">2 Parametre (Basınç, Debi)</td>
+                <td class="tag-new">6 Parametre (+ Akustik dB, Saat/MNF, Kütle ΔQ, Boru Yaşı)</td>
+              </tr>
+              <tr>
+                <td><strong>Yapay Zeka Sınıfları</strong></td>
+                <td class="tag-old">2 Sınıf (Normal / Tehlike)</td>
+                <td class="tag-new">4 Sınıf (Normal / Gizli Sızıntı / Patlak / Sensör Arızası)</td>
+              </tr>
+              <tr>
+                <td><strong>Yanlış Alarm Koruması</strong></td>
+                <td class="tag-old">Yok (akşam pikinde &amp; arızada hata)</td>
+                <td class="tag-new">24s Diurnal Saat Eğrisi + Komşu Çapraz Doğrulama</td>
+              </tr>
+              <tr>
+                <td><strong>Arayüz &amp; Görselleştirme</strong></td>
+                <td class="tag-old">Tek ekranlı basit Gradio</td>
+                <td class="tag-new">5 DMA Dijital İkiz Harita + Canlı Osiloskop + 2D Karar Sınırı</td>
+              </tr>
+              <tr>
+                <td><strong>Acil Operasyon</strong></td>
+                <td class="tag-old">Yalnızca metin bildirimi</td>
+                <td class="tag-new">6 Motorlu Akıllı Vana + Hastane Ring Yedek Hattı</td>
+              </tr>
+              <tr>
+                <td><strong>Ekonomi &amp; Çevre Takibi</strong></td>
+                <td class="tag-old">Hesaplanmıyordu</td>
+                <td class="tag-new">Anlık Kayıp m³, TL, kWh, CO₂ ve Kurtarılan Hane Sayacı</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>02 • v1 → v2 Karşılaştırması</span>
+        <span>Slayt 3 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 4: 5 KATMANLI MİMARİ ==================== -->
+    <section class="slide" data-time="0:45"
+      data-notes="Sistemimiz gerçek belediye SCADA standartlarına uygun 5 katmandan oluşuyor. 1. Katmanda boru hattındaki basınç, debi ve akustik sensörler yer alır. 2. Katmanda yer altı rögarlarından LoRaWAN veya NB-IoT ile düşük güçte veri aktarılır. 3. Katmanda üst ve alt sensör arasındaki kütle farkı (ΔQ) hesaplanır. 4. Katmanda 100 karar ağaçlı Random Forest 1 milisaniyenin altında teşhis koyar. 5. Katmanda operatör SCADA haritasından tek tıkla veya otonom olarak vanayı kapatıp hastaneyi yedek hattan besler.">
+      <div>
+        <div class="slide-kicker">03 • SİSTEM MİMARİSİ</div>
+        <h2>Uçtan Uca 5 Katmanlı IoT &amp; SCADA Altyapısı</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-5">
+          <div class="card" style="border-top:3px solid #38bdf8;">
+            <div style="font-size:0.72rem; font-weight:800; color:var(--cyan); margin-bottom:6px;">KATMAN 1 • SAHA</div>
+            <h3>📡 IoT Sensörler</h3>
+            <p>Basınç transdüseri (Bar), ultrasonik debimetre (L/sn), piezo akustik mikrofon (dB) ve motorlu vanalar.</p>
+          </div>
+          <div class="card" style="border-top:3px solid #06b6d4;">
+            <div style="font-size:0.72rem; font-weight:800; color:var(--cyan); margin-bottom:6px;">KATMAN 2 • AĞ</div>
+            <h3>📶 LoRaWAN / MQTT</h3>
+            <p>Yer altı rögarlarında 5+ yıl pil ömürlü düşük güç iletişimi, şifreli TLS veri akışı ve yerel veri tamponlama.</p>
+          </div>
+          <div class="card" style="border-top:3px solid #14b8a6;">
+            <div style="font-size:0.72rem; font-weight:800; color:#2dd4bf; margin-bottom:6px;">KATMAN 3 • FİZİK</div>
+            <h3>⚖️ Kütle Dengesi</h3>
+            <p>Bölge giriş–çıkış farkı (ΔQ = Q_giriş − Q_çıkış) ve saatlik diurnal tüketim tabanı sürekli hesaplanır.</p>
+          </div>
+          <div class="card" style="border-top:3px solid #10b981;">
+            <div style="font-size:0.72rem; font-weight:800; color:#34d399; margin-bottom:6px;">KATMAN 4 • YZ</div>
+            <h3>🧠 Random Forest</h3>
+            <p>100 CART karar ağacı çoğunluk oylamasıyla &lt; 1 ms içinde 4 sınıflı ve açıklanabilir (XAI) karar üretir.</p>
+          </div>
+          <div class="card" style="border-top:3px solid #a855f7;">
+            <div style="font-size:0.72rem; font-weight:800; color:#c084fc; margin-bottom:6px;">KATMAN 5 • KONTROL</div>
+            <h3>🗺️ SCADA &amp; Vana</h3>
+            <p>Dijital ikiz haritada arıza konumu, otomatik vana izolasyonu, Ring yedek besleme ve maliyet raporlaması.</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+          <div>
+            <strong style="color:var(--cyan);">Çift Platform Desteği:</strong>
+            <span style="color:var(--muted); font-size:0.88rem;"> Hem tarayıcıda %100 offline çalışan <strong>SCADA Web Uygulaması</strong> hem de <code>scikit-learn + Gradio v2</code> tabanlı <strong>Google Colab</strong> defteri aynı veri fiziğini kullanır.</span>
+          </div>
+          <span class="deck-badge">Edge Ready • &lt; 1 ms</span>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>03 • Sistem Mimarisi</span>
+        <span>Slayt 4 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 5: 6 ÖZELLİK & 4 SINIF ==================== -->
+    <section class="slide" data-time="0:45"
+      data-notes="Yapay zeka modelimizi rastgele sayılarla değil, hidrolik fizik kurallarıyla eğittik. Sol taraftaki 6 özellik birbirini tamamlar: örneğin basınç düştüğünde boruda yüksek frekanslı tıslama sesi (akustik dB) yükselir ve üst-alt sensör arasında su kaybı (ΔQ) oluşur. Eğer basınç 0.2 Bar diyor ama boru sessiz ve ΔQ sıfırsa, model bunun 4. sınıf olan Sensör Arızası olduğunu hemen anlar ve boşuna vana kapatmaz.">
+      <div>
+        <div class="slide-kicker">04 • HİDROLİK FİZİK &amp; VERİ MODELİ</div>
+        <h2>6 Sensör Özelliği ile 4 Akıllı Teşhis Sınıfı</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>📊 6 Fiziksel Özellik (Feature Vector)</h3>
+            <ul>
+              <li><strong>Hat Basıncı (Bar):</strong> Boru patlağında Hazen-Williams / orifis etkisiyle hızla düşer.</li>
+              <li><strong>Su Debisi (L/sn):</strong> Kaçak debisi normal tüketimin üzerine eklenir.</li>
+              <li><strong>Akustik Boru Sesi (dB):</strong> Sızıntıda 50–65 dB tıslama, patlakta 75–95 dB titreşim piki.</li>
+              <li><strong>Günün Saati (0–23):</strong> 01–05 arası MNF (Gece Minimum Debi) ile 18–21 akşam pikini ayırır.</li>
+              <li><strong>Kütle Farkı ΔQ (L/sn):</strong> Üst sensörle alt sensör arasındaki kaybolan net su miktarı.</li>
+              <li><strong>Boru Yaşı (Yıl):</strong> 25+ yıllık dökme demir hatlarda çatlak riskini ağırlıklandırır.</li>
+            </ul>
+          </div>
+
+          <div class="grid-2" style="gap:12px;">
+            <div class="card" style="border-left:4px solid var(--green);">
+              <h3 style="color:#34d399;">🟢 Normal Akış</h3>
+              <p>Saatlik tüketim eğrisine uyumlu basınç/debi. Akşam 19:30 piki dahil yanlış alarm vermez.</p>
+            </div>
+            <div class="card" style="border-left:4px solid var(--amber);">
+              <h3 style="color:#fbbf24;">🟡 Gizli Sızıntı</h3>
+              <p>Özellikle gece MNF saatlerinde hafif basınç düşüşü + 55 dB akustik + pozitif ΔQ.</p>
+            </div>
+            <div class="card" style="border-left:4px solid var(--red);">
+              <h3 style="color:#f87171;">🔴 Boru Patlağı</h3>
+              <p>Ani basınç çökmesi (&lt; 2.8 Bar), yüksek debi fırlaması, 80+ dB gürültü ve acil vana komutu.</p>
+            </div>
+            <div class="card" style="border-left:4px solid var(--purple);">
+              <h3 style="color:#d8b4fe;">🟣 Sensör Arızası</h3>
+              <p>Fiziksel çelişki yakalanır (örn. 0.2 Bar ama sessiz boru) — otomatik kesinti <strong>bloklanır</strong>!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>04 • Özellik Mühendisliği &amp; Sınıflar</span>
+        <span>Slayt 5 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 6: NEDEN RANDOM FOREST & XAI ==================== -->
+    <section class="slide" data-time="0:40"
+      data-notes="Hocalarımızın haklı olarak sorduğu 'Neden Derin Öğrenme değil de Random Forest?' sorusunun 3 net mühendislik cevabı var: Birincisi, 6 sütunlu tablosal sensör verisinde 100 ağaçlı Random Forest aşırı öğrenmeye çok dirençlidir. İkincisi, pahalı GPU gerektirmez; sahadaki ucuz bir mikrodenetleyicide bile 1 milisaniyeden hızlı çalışır. Üçüncüsü ise Açıklanabilir Yapay Zeka (XAI): belediye operatörüne sadece 'patlak' demez, 100 ağacın oylamasını ve tam olarak hangi eşiklerin aşıldığını gösterir.">
+      <div>
+        <div class="slide-kicker">05 • YAPAY ZEKA YAKLAŞIMI &amp; AÇIKLANABİLİRLİK (XAI)</div>
+        <h2>Neden 100 Karar Ağaçlı Random Forest?</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>🌲 Topluluk Oylaması (Bootstrap + Gini)</h3>
+            <ul>
+              <li><strong>1.600 fizik-tabanlı örnek</strong> (%80 Eğitim / %20 Test) üzerinde 100 bağımsız CART ağacı eğitilir.</li>
+              <li>Her ağaç rastgele veri ve özellik alt kümesiyle karar verir; çoğunluk oyu güven skorunu oluşturur.</li>
+              <li><strong>GPU gerektirmez:</strong> Tarayıcıda dahi ~325 ms'de eğitilir, tahmin süresi &lt; 1 ms'dir.</li>
+              <li><strong>Açıklanabilir Yapay Zeka (XAI):</strong> Operatör her kararın mühendislik gerekçesini ve ağaç kurallarını görebilir.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>⚖️ Karar Vermede Özellik Önem Sıralaması</h3>
+            <p style="margin-bottom:14px;">100 ağaçtaki toplam Gini safsızlık azalmasına göre sensörlerin katkısı:</p>
+            <div class="bar-list">
+              <div class="bar-row">
+                <span>Akustik Ses (dB)</span>
+                <div class="bar-track"><div class="bar-fill" style="width:94%; background:linear-gradient(90deg,#0284c7,#38bdf8);"></div></div>
+                <span style="font-family:var(--mono); color:var(--cyan); text-align:right; font-weight:700;">~%34</span>
+              </div>
+              <div class="bar-row">
+                <span>Kütle Farkı ΔQ (L/sn)</span>
+                <div class="bar-track"><div class="bar-fill" style="width:82%; background:linear-gradient(90deg,#059669,#10b981);"></div></div>
+                <span style="font-family:var(--mono); color:#34d399; text-align:right; font-weight:700;">~%29</span>
+              </div>
+              <div class="bar-row">
+                <span>Hat Basıncı (Bar)</span>
+                <div class="bar-track"><div class="bar-fill" style="width:66%; background:linear-gradient(90deg,#0284c7,#22d3ee);"></div></div>
+                <span style="font-family:var(--mono); color:var(--cyan); text-align:right; font-weight:700;">~%23</span>
+              </div>
+              <div class="bar-row">
+                <span>Su Debisi (L/sn)</span>
+                <div class="bar-track"><div class="bar-fill" style="width:32%; background:linear-gradient(90deg,#d97706,#f59e0b);"></div></div>
+                <span style="font-family:var(--mono); color:#fbbf24; text-align:right; font-weight:700;">~%9</span>
+              </div>
+              <div class="bar-row">
+                <span>Saat (MNF) &amp; Boru Yaşı</span>
+                <div class="bar-track"><div class="bar-fill" style="width:20%; background:linear-gradient(90deg,#7c3aed,#a855f7);"></div></div>
+                <span style="font-family:var(--mono); color:#c084fc; text-align:right; font-weight:700;">~%5</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>05 • Model Seçimi &amp; XAI</span>
+        <span>Slayt 6 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 7: GERÇEK TEST SONUÇLARI ==================== -->
+    <section class="slide" data-time="0:45"
+      data-notes="İşte en kritik kanıt slaytımız: iki modeli birebir aynı 320 bağımsız test örneği üzerinde yarıştırdık. Eski 2 parametreli v1 modeli karma şehir koşullarında %69.69 doğrulukta kalıp sensör arızalarının %72'sinde yanlış alarm üretirken, yeni 6 parametreli v2 modelimiz %99.38 doğruluğa ulaştı, sensör yanlış alarmını %0'a indirdi ve gizli gece sızıntılarının %98.7'sini başarıyla yakaladı.">
+      <div>
+        <div class="slide-kicker">06 • DENEYSEL DOĞRULAMA (320 BAĞIMSIZ TEST ÖRNEĞİ)</div>
+        <h2>Ölçülen Performans Sıçraması: Eski v1 vs Yeni v2</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-3" style="margin-bottom:18px;">
+          <div class="stat-box" style="--accent:#10b981;">
+            <div class="stat-num">%99.38</div>
+            <div class="stat-lbl">Yeni v2 Genel Doğruluk (4 Sınıf)</div>
+            <div class="stat-sub">Eski v1: <strong>%69.69</strong> → <span style="color:#34d399; font-weight:700;">+29.7 puan sıçrama</span> (Macro F1: %99.36)</div>
+          </div>
+          <div class="stat-box" style="--accent:#a855f7;">
+            <div class="stat-num">%0.0</div>
+            <div class="stat-lbl">Sensör Arızasında Yanlış Alarm</div>
+            <div class="stat-sub">Eski v1'de <strong>%72.1</strong> yanlış alarm üretiyordu — tamamen ortadan kalktı!</div>
+          </div>
+          <div class="stat-box" style="--accent:#38bdf8;">
+            <div class="stat-num">%98.7</div>
+            <div class="stat-lbl">Gizli Sızıntı Yakalama (Recall)</div>
+            <div class="stat-sub">Eski v1 gece MNF kaçaklarında sadece <strong>%58.4</strong> yakalayabiliyordu.</div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <h3>🚿 Akşam 19:30 Pik (S2)</h3>
+            <p><span class="tag-old">v1: 🔴 TEHLİKE (%100 — Hata!)</span><br /><span class="tag-new">v2: 🟢 Normal Akış (%96 — Doğru)</span></p>
+          </div>
+          <div class="card">
+            <h3>🌙 Gece 03:15 Kaçak (S7)</h3>
+            <p><span class="tag-old">v1: 🟢 NORMAL (%85 — Kaçırdı!)</span><br /><span class="tag-new">v2: 🟡 Gizli Sızıntı (%100 — Yakaladı)</span></p>
+          </div>
+          <div class="card">
+            <h3>🔧 Sensör Arızası (S4)</h3>
+            <p><span class="tag-old">v1: 🔴 TEHLİKE (%69 — Yanlış Kesinti!)</span><br /><span class="tag-new">v2: 🟣 Sensör Arızası (%99 — Korumalı)</span></p>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>06 • Gerçek Test Metrikleri (Seed #2026)</span>
+        <span>Slayt 7 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 8: DİJİTAL İKİZ & RİNG BESLEME ==================== -->
+    <section class="slide" data-time="0:45"
+      data-notes="Mühendislikte arızayı bulmak kadar, müdahale ederken şehri susuz bırakmamak da kritiktir. Şehir dijital ikizimizde 5 DMA bölgesi ve toplam 10.780 abone modelledik. Özellikle Devlet Hastanesi'ni içeren DMA-3 bölgesine Ring yani çevrim yedek hattı (V6) tasarladık. Organize Sanayi girişinde ana boru patladığında V2 ve V4 vanaları kapanıp su kaybı sıfırlanır, aynı saniye V6 Ring Vanası açılarak Şehir Merkezi hattından Hastane'ye kesintisiz su verilir.">
+      <div>
+        <div class="slide-kicker">07 • DİJİTAL İKİZ TOPOLOJİSİ &amp; KRİTİK ABONE KORUMASI</div>
+        <h2>Otomatik Vana İzolasyonu ve Hastane Ring Yedek Hattı</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card">
+            <h3>🏙️ 5 DMA Bölgeli Şehir Şebekesi</h3>
+            <ul>
+              <li><strong>DMA-1 Şehir Merkezi:</strong> 4.200 Abone (Ring yedek kaynağı)</li>
+              <li><strong>DMA-2 Organize Sanayi:</strong> 380 Tesis (Yüksek debili ana hat)</li>
+              <li><strong>DMA-3 Devlet Hastanesi:</strong> 1.850 Kişi (<strong>KRİTİK ABONE — Çift Beslemeli</strong>)</li>
+              <li><strong>DMA-4 Yeni Mahalle:</strong> 2.900 Abone (38 yıllık eski dökme demir hat)</li>
+              <li><strong>DMA-5 Çamtepe:</strong> 1.450 Abone (Yüksek kot — basınç hassas)</li>
+            </ul>
+          </div>
+
+          <div class="card" style="border-color:rgba(34,211,238,0.45); background:rgba(10,36,56,0.9);">
+            <h3 style="color:#22d3ee;">🛡️ 3 Adımda Akıllı Acil Müdahale</h3>
+            <ul style="margin-bottom:16px;">
+              <li><strong>1. Tespit (&lt; 1 sn):</strong> S3'te basınç 1.8 Bar'a düşer, akustik 84 dB'ye fırlar → <code>🔴 Boru Patlağı</code>.</li>
+              <li><strong>2. İzolasyon:</strong> <code>V2</code> ve <code>V4</code> motorlu vanaları kapatılır → Kaçak anında <strong>0.0 L/sn</strong>'ye iner.</li>
+              <li><strong>3. Ring Bypass:</strong> <code>V6</code> açılır → DMA-1 üzerinden Hastane'ye 4.3 Bar kesintisiz su aktarılır!</li>
+            </ul>
+            <a class="btn btn-primary" href="index.html" style="width:100%; justify-content:center; padding:10px;">
+              🗺️ Canlı SCADA Dijital İkizinde Göster →
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>07 • Hidrolik Topoloji &amp; Ring Besleme</span>
+        <span>Slayt 8 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 9: EKONOMİ & DONANIM ==================== -->
+    <section class="slide" data-time="0:40"
+      data-notes="Bu sistemin ekonomik geri dönüşü çok çarpıcı. Yalnızca tek bir ana hat patlağının ortalama 12 saat erken fark edilip vanayla izole edilmesi 1.944 metreküp temiz suyu ve 82.620 TL belediye maliyetini kurtarıyor — bu 4.320 hanenin bir günlük suyuna eşdeğer. Ayrıca öğrenci laboratuvarı için ESP32 tabanlı fiziksel bir masaüstü prototipi yaklaşık 3.500 TL'ye kurulabilir; belediye ölçeğinde ise endüstriyel IP68 sensörler tek bir arızada kendini amorti eder.">
+      <div>
+        <div class="slide-kicker">08 • EKONOMİK ETKİ, ÇEVRE &amp; DONANIM MALİYETİ</div>
+        <h2>Tek Bir Erken Müdahale İle Binlerce Hanenin Suyu Kurtarılıyor</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="stat-box" style="--accent:#38bdf8;">
+            <div class="stat-num">1.944 m³</div>
+            <div class="stat-lbl">Kurtarılan Temiz Su</div>
+            <div class="stat-sub">45 L/sn patlağın 12 saat erken kesilmesiyle</div>
+          </div>
+          <div class="stat-box" style="--accent:#10b981;">
+            <div class="stat-num">82.620 TL</div>
+            <div class="stat-lbl">Doğrudan Maliyet Tasarrufu</div>
+            <div class="stat-sub">42.5 TL/m³ arıtma + terfi birim maliyetiyle</div>
+          </div>
+          <div class="stat-box" style="--accent:#f59e0b;">
+            <div class="stat-num">4.320 Hane</div>
+            <div class="stat-lbl">Günlük Su Eşdeğeri</div>
+            <div class="stat-sub">Hane başı günlük ~450 L tüketim bazında</div>
+          </div>
+          <div class="stat-box" style="--accent:#22c55e;">
+            <div class="stat-num">530 kg</div>
+            <div class="stat-lbl">Önlenen CO₂ Emisyonu</div>
+            <div class="stat-sub">Boşa çalışmayan terfi pompalarından enerji tasarrufu</div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:0; overflow:hidden;">
+          <table class="deck-table">
+            <thead>
+              <tr>
+                <th>Donanım Katmanı</th>
+                <th>Üniversite / Laboratuvar Prototipi (~3.500 TL)</th>
+                <th>Gerçek Belediye DMA Saha İstasyonu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Kontrolcü &amp; İletişim</strong></td>
+                <td>ESP32-S3 (Wi-Fi / MQTT)</td>
+                <td>IP68 Endüstriyel RTU + LoRaWAN / NB-IoT</td>
+              </tr>
+              <tr>
+                <td><strong>Ölçüm Sensörleri</strong></td>
+                <td>G1/4 Basınç + YF-S201 Debi + Piezo Akustik</td>
+                <td>4–20 mA Basınç + Kelepçeli Ultrasonik Debi + Hidrofon</td>
+              </tr>
+              <tr>
+                <td><strong>Aktüatör</strong></td>
+                <td>12V Motorlu Küresel / Solenoid Vana</td>
+                <td>SCADA Kontrollü PRV &amp; Motorlu Kelebek Vana</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>08 • Maliyet, ROI &amp; Sürdürülebilirlik</span>
+        <span>Slayt 9 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 10: CANLI DEMO AKIŞI ==================== -->
+    <section class="slide" data-time="0:20"
+      data-notes="Şimdi dilerseniz teoriyi bırakıp canlı sisteme geçelim! Aşağıdaki butona basıp AquaGuard SCADA v2.0 arayüzünde sırasıyla: 1) Akşam 19:30 pikinde v1'in yanılıp v2'nin doğru bildiğini, 2) Gece 03:15 gizli kaçağını, 3) Sensör arızasında vana korumasını, 4) OSB patlağında tek tıkla izolasyon ve Hastane Ring beslemesini canlı göstereceğim.">
+      <div>
+        <div class="slide-kicker">09 • CANLI UYGULAMA GÖSTERİMİ (3 DAKİKA)</div>
+        <h2>Şimdi Canlı SCADA Dijital İkizinde Test Edelim</h2>
+      </div>
+      <div class="slide-body">
+        <div class="grid-2" style="margin-bottom:18px;">
+          <div class="card">
+            <h3>1️⃣ Akşam 19:30 Pik (Yanlış Alarm Testi)</h3>
+            <p>S2'de debi 80 L/sn'ye çıkar — sağ panelde <strong>Eski v1: Tehlike</strong> derken <strong>Yeni v2: Normal</strong> kararını göreceğiz.</p>
+          </div>
+          <div class="card">
+            <h3>2️⃣ Gece 03:15 Gizli Sızıntı &amp; 3️⃣ Sensör Arızası</h3>
+            <p>S7'de MNF gece sızıntısını yakalayıp, S4'te kopuk basınç sensöründe vana kapatmanın nasıl engellendiğini göreceğiz.</p>
+          </div>
+          <div class="card">
+            <h3>4️⃣ OSB Patlağı + Acil İzolasyon &amp; Ring Besleme</h3>
+            <p>S3 patlayınca <strong>⚡ Acil İzolasyon</strong> ile V2–V4 kapanacak, V6 parlayarak Hastane'yi kurtaracak ve 82.620 TL tasarruf hesaplanacak.</p>
+          </div>
+          <div class="card">
+            <h3>5️⃣ Canlı Test Lab &amp; Model Yeniden Eğitimi</h3>
+            <p>2D Karar Sınırı haritası, 4×4 Karmaşıklık Matrisi ve 100 ağacın tarayıcıda canlı yeniden eğitimi gösterilecek.</p>
+          </div>
+        </div>
+
+        <div style="text-align:center;">
+          <a class="btn btn-primary" href="index.html" style="font-size:1.02rem; padding:13px 28px; border-radius:12px;">
+            🚀 Canlı AquaGuard SCADA v2.0 Uygulamasını Aç (index.html)
+          </a>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>09 • Canlı Demo Geçişi</span>
+        <span>Slayt 10 / 11</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLAYT 11: SONUÇ & TEŞEKKÜR ==================== -->
+    <section class="slide" data-time="0:30"
+      data-notes="Özetle, AquaGuard SCADA v2.0 ile sadece boru patlağını yakalayan değil; yanlış alarmları eleyen, bozuk sensörü ayıran, kritik tesisleri kesintisiz koruyan ve her damlanın ekonomik karşılığını hesaplayan bir sistem ortaya koyduk. Tüm kaynak kodları, canlı web arayüzü ve Google Colab defteri GitHub'da herkese açık olarak paylaşıldı. Dinlediğiniz için teşekkür ederim, sorularınızı memnuniyetle yanıtlayabilirim.">
+      <div>
+        <div class="slide-kicker">10 • SONUÇ &amp; GELECEK YOL HARİTASI</div>
+        <h1>Her Damlayı Koruyan Akıllı<br /><span style="color:var(--cyan);">Veri Odaklı Su Altyapısı</span></h1>
+      </div>
+      <div class="slide-body">
+        <div class="grid-3" style="margin-bottom:20px;">
+          <div class="stat-box" style="--accent:#10b981;">
+            <div class="stat-num">%99.38</div>
+            <div class="stat-lbl">4 Sınıflı Model Doğruluğu</div>
+          </div>
+          <div class="stat-box" style="--accent:#38bdf8;">
+            <div class="stat-num">&lt; 1 ms</div>
+            <div class="stat-lbl">Anlık 100-Ağaç Analizi</div>
+          </div>
+          <div class="stat-box" style="--accent:#22d3ee;">
+            <div class="stat-num">0 Kesinti</div>
+            <div class="stat-lbl">Ring Beslemeli Kritik Abone</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🔭 Gelecek Aşamalar</h3>
+          <ul>
+            <li><strong>Fiziksel Masaüstü Prototip:</strong> ESP32 + 2 basınç/debi sensörü + 12V solenoid vana ile laboratuvar demo maketi.</li>
+            <li><strong>Gerçek Belediye Entegrasyonu:</strong> Mevcut SCADA/PLC verilerinin MQTT üzerinden canlı beslenmesi.</li>
+            <li><strong>Açık Kaynak Paylaşım:</strong> <code>https://github.com/ltkwakeuq/akilli-su-sebekesi</code></li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-footer">
+        <span>Dinlediğiniz için teşekkürler • Sorularınız?</span>
+        <span>Slayt 11 / 11</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- ALT SLAYT GEÇİŞ KONTROLÜ -->
+  <div class="nav-dock">
+    <button class="btn" id="btnPrev">← Önceki</button>
+    <span class="slide-counter" id="slideCounter">1 / 11</span>
+    <button class="btn" id="btnNext">Sonraki →</button>
+  </div>
+
+  <!-- KONUŞMACI NOTLARI ÇEKMECESİ (N tuşuyla açılır/kapanır) -->
+  <aside class="notes-drawer" id="notesDrawer">
+    <div class="notes-head">
+      <span>🎤 Konuşmacı Notu — Bu Slaytta Ne Anlatmalısın?</span>
+      <span id="notesTime">⏱ Önerilen Süre: 0:25</span>
+    </div>
+    <div class="notes-body" id="notesText"></div>
+  </aside>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      let current = 0;
+
+      const counterEl = document.getElementById('slideCounter');
+      const fillEl = document.getElementById('progressFill');
+      const notesText = document.getElementById('notesText');
+      const notesTime = document.getElementById('notesTime');
+      const btnNotes = document.getElementById('btnNotes');
+
+      function show(idx) {
+        current = Math.max(0, Math.min(total - 1, idx));
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        counterEl.textContent = `${current + 1} / ${total}`;
+        fillEl.style.width = `${((current + 1) / total) * 100}%`;
+        const active = slides[current];
+        notesText.textContent = active.dataset.notes || '';
+        notesTime.textContent = `⏱ Önerilen Süre: ${active.dataset.time || '0:30'}`;
+      }
+
+      function toggleNotes() {
+        document.body.classList.toggle('notes-open');
+        btnNotes.classList.toggle('btn-active', document.body.classList.contains('notes-open'));
+      }
+
+      document.getElementById('btnPrev').addEventListener('click', () => show(current - 1));
+      document.getElementById('btnNext').addEventListener('click', () => show(current + 1));
+      btnNotes.addEventListener('click', toggleNotes);
+      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      document.getElementById('btnFull').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        else document.exitFullscreen && document.exitFullscreen();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          show(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          show(current - 1);
+        } else if (e.key === 'n' || e.key === 'N') {
+          toggleNotes();
+        } else if (e.key === 'f' || e.key === 'F') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+          else document.exitFullscreen && document.exitFullscreen();
+        }
+      });
+
+      show(0);
+    })();
+  </script>
+</body>
+</html>
