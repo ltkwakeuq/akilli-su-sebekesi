@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaGuard SCADA v2.0 — Akıllı Su Şebekesi Sızıntı &amp; Arıza Tespit Sistemi</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- ÜST SCADA KONTROL ÇUBUĞU -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">💧</div>
+      <div>
+        <h1>AquaGuard SCADA <span class="version-pill">v2.0 • 100-Ağaç RF</span></h1>
+        <div class="brand-sub">Akıllı Su Şebekesi Dijital İkizi &amp; Yapay Zeka Erken Uyarı Merkezi</div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div id="overallStatusPill" class="system-status-pill normal">
+        <span class="status-dot"></span>
+        <span id="overallStatusText">ŞEBEKE NORMAL &amp; DENGELİ</span>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="clock-box mono" title="Simülasyon Şebeke Saati">
+        <span>🕒</span>
+        <span id="simClock">14:30</span>
+      </div>
+
+      <label class="toggle-wrap" title="Kritik patlakta ilgili vanayı otomatik kapatır ve Hastane ring hattını devreye alır">
+        <input type="checkbox" id="autoIsolateToggle" />
+        <span>Oto-İzolasyon</span>
+      </label>
+
+      <button class="btn btn-sm" id="btnPausePlay">⏸ Duraklat</button>
+      <button class="btn btn-sm" id="btnExportCsv">⬇ Log CSV</button>
+      <a class="btn btn-sm" href="sunum.html">🎞️ Slayt Sunumu</a>
+      <button class="btn btn-sm btn-primary" id="btnFullscreen">⛶ Sunum Modu</button>
+    </div>
+  </header>
+
+  <!-- SEKMELER -->
+  <nav class="nav-tabs" role="tablist">
+    <button class="tab-btn active" data-tab="tab-scada">🗺️ Canlı SCADA &amp; Dijital İkiz</button>
+    <button class="tab-btn" data-tab="tab-lab">🧪 Yapay Zeka Test Lab (v2)</button>
+    <button class="tab-btn" data-tab="tab-perf">📊 Model Performansı &amp; v1→v2</button>
+    <button class="tab-btn" data-tab="tab-pres">🎓 Mimari, Donanım &amp; Ders Sunumu</button>
+  </nav>
+
+  <main class="container">
+    <!-- ==================== SEKME 1: CANLI SCADA & DİJİTAL İKİZ ==================== -->
+    <section id="tab-scada" class="tab-panel active">
+      <!-- Tek-Tık Demo Senaryoları -->
+      <div class="scenario-bar">
+        <div class="scenario-row">
+          <span class="scenario-label">🎬 Tek-Tık Sunum Senaryoları</span>
+          <div class="scenario-buttons" id="scenarioButtons"></div>
+        </div>
+        <div class="scenario-desc" id="scenarioDesc">
+          Tüm şebekede basınç ve debi dengeli. Ring yedek hattı (V6) hazır beklemede.
+        </div>
+      </div>
+
+      <!-- 4 Ana Ekonomik & Operasyonel KPI Kartı -->
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--accent: #ef4444;">
+          <div class="kpi-title">Anlık Kaçak Debisi &amp; Toplam Kayıp</div>
+          <div class="kpi-value mono"><span id="kpiLeakLps">0.0</span> L/sn</div>
+          <div class="kpi-sub">Akan Toplam Kayıp: <strong class="mono" id="kpiLostM3">0.00 m³</strong> (<span class="mono" id="kpiLostLiters">0</span> L)</div>
+        </div>
+
+        <div class="kpi-card" style="--accent: #f59e0b;">
+          <div class="kpi-title">Maddi Zarar &amp; 24s Potansiyel Risk</div>
+          <div class="kpi-value mono"><span id="kpiLostTL">0</span> TL</div>
+          <div class="kpi-sub">Müdahale edilmezse 24s: <strong class="mono" id="kpiProj24h">0 TL</strong> • <span class="mono" id="kpiLostKwh">0.0</span> kWh</div>
+        </div>
+
+        <div class="kpi-card" style="--accent: #10b981;">
+          <div class="kpi-title">İzolasyonla Kurtarılan Su &amp; Tasarruf</div>
+          <div class="kpi-value mono"><span id="kpiSavedM3">0.0</span> m³</div>
+          <div class="kpi-sub">Tasarruf: <strong class="mono" id="kpiSavedTL">0 TL</strong> • <strong class="mono" id="kpiHouseholds">0</strong> hane/gün • <span class="mono" id="kpiCo2">0</span> kg CO₂</div>
+        </div>
+
+        <div class="kpi-card" style="--accent: #38bdf8;">
+          <div class="kpi-title">Kritik Abone (Hastane) &amp; Kesinti</div>
+          <div class="kpi-value" id="kpiHospitalStatus" style="font-size: 1.12rem; padding-top: 3px;">🏥 Kesintisiz (Ana Hat)</div>
+          <div class="kpi-sub">Kesintiden Etkilenen Abone: <strong class="mono" id="kpiAffectedSubs">0</strong> / 10.780</div>
+        </div>
+      </div>
+
+      <!-- Ana 2 Sütunlu Komuta Alanı -->
+      <div class="scada-grid">
+        <!-- SOL: Şehir Topoloji Haritası + Canlı Osiloskop -->
+        <div>
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">🏙️ Şehir Su Şebekesi Dijital İkizi (5 DMA • 8 Sensör • 6 Motorlu Vana)</div>
+              <div class="action-row">
+                <button class="btn btn-sm btn-danger" id="btnSmartIsolate">⚡ Acil İzolasyon &amp; Ring Besleme</button>
+                <button class="btn btn-sm btn-success" id="btnRepairAll">🔧 Saha Ekibi Gönder &amp; Onar</button>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="map-wrapper">
+                <svg id="networkSvg" viewBox="0 0 960 510" role="img" aria-label="İnteraktif Şehir Su Şebekesi Haritası"></svg>
+              </div>
+              <div class="map-toolbar">
+                <div class="legend-row">
+                  <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Normal</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>Gizli Sızıntı</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Boru Patlağı</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#a855f7"></span>Sensör Arızası</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>Ring Yedek Hattı (V6)</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#64748b"></span>Vana Kapalı / İzole</span>
+                </div>
+                <span style="font-size:0.74rem; color:var(--text-muted);">İpucu: Haritada sensörlere veya vanalara (V1–V6) doğrudan tıklayın.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canlı Telemetri Osiloskop Grafiği -->
+          <div class="panel chart-card">
+            <div class="panel-header">
+              <div class="panel-title">📈 Canlı SCADA Telemetri Akışı — <span id="chartSensorLabel" style="color:var(--cyan);">S2 (Merkez Dağıtım)</span></div>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>Basınç (Bar)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Debi (L/sn)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>Akustik (dB)</span>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="canvas-box">
+                <canvas id="telemetryCanvas"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SAĞ: Seçili Sensör Yapay Zeka Teşhis & Olay Günlüğü -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">🧠 Yapay Zeka Sensör Teşhis Paneli</div>
+            <span class="version-pill mono" id="inspectorSensorId">S2</span>
+          </div>
+          <div class="panel-body">
+            <div class="sensor-meta">
+              <div>
+                <div class="sensor-title" id="inspectorName">Merkez Dağıtım</div>
+                <div class="sensor-sub" id="inspectorMeta">DMA-1 • HDPE (DN300) • 16 Yıl</div>
+              </div>
+            </div>
+
+            <!-- 6 Canlı Ölçüm Kutusu -->
+            <div class="metrics-mini-grid">
+              <div class="mini-metric">
+                <div class="mini-metric-label">Basınç</div>
+                <div class="mini-metric-val mono" id="mPressure" style="color:#38bdf8;">4.60 Bar</div>
+              </div>
+              <div class="mini-metric">
+                <div class="mini-metric-label">Su Debisi</div>
+                <div class="mini-metric-val mono" id="mFlow" style="color:#10b981;">50.0 L/sn</div>
+              </div>
+              <div class="mini-metric">
+                <div class="mini-metric-label">Akustik</div>
+                <div class="mini-metric-val mono" id="mAcoustic" style="color:#f59e0b;">31.0 dB</div>
+              </div>
+              <div class="mini-metric">
+                <div class="mini-metric-label">Kütle ΔQ</div>
+                <div class="mini-metric-val mono" id="mDeltaQ">+0.2 L/sn</div>
+              </div>
+              <div class="mini-metric">
+                <div class="mini-metric-label">Şebeke Saati</div>
+                <div class="mini-metric-val mono" id="mHour">14:30</div>
+              </div>
+              <div class="mini-metric">
+                <div class="mini-metric-label">Boru Yaşı</div>
+                <div class="mini-metric-val mono" id="mAge">16 Yıl</div>
+              </div>
+            </div>
+
+            <!-- 100 Ağaç Random Forest Karar & XAI -->
+            <div class="rf-box">
+              <div class="rf-header">
+                <span id="rfPredBadge" class="pred-badge normal">🟢 Normal Akış</span>
+                <span class="mono" style="font-size:0.84rem; font-weight:700;" id="rfConfidence">Güven: %99</span>
+              </div>
+
+              <div class="vote-bars" id="rfVoteBars"></div>
+
+              <ul class="xai-list" id="rfXaiList"></ul>
+            </div>
+
+            <!-- Eski v1 vs Yeni v2 Anlık Kıyas -->
+            <div class="v1v2-strip">
+              <div class="v1v2-title">⚖️ Canlı Karşılaştırma: Eski v1 (2 Parametre) vs Yeni v2 (6 Parametre)</div>
+              <div class="v1v2-cols">
+                <div class="v1v2-item">
+                  <span style="color:var(--text-muted);">Eski v1 (Basınç + Debi)</span>
+                  <strong id="cmpV1Text">—</strong>
+                </div>
+                <div class="v1v2-item">
+                  <span style="color:var(--cyan);">Yeni v2 (6 Parametre + XAI)</span>
+                  <strong id="cmpV2Text">—</strong>
+                </div>
+              </div>
+              <div class="v1v2-verdict" id="cmpVerdict">—</div>
+            </div>
+
+            <!-- Canlı SCADA Olay Günlüğü -->
+            <div style="margin-top:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+                <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase; letter-spacing:0.04em;">📋 Canlı Olay &amp; Alarm Günlüğü</span>
+                <span style="font-size:0.72rem; color:var(--text-muted);" id="logCount">0 kayıt</span>
+              </div>
+              <div class="event-log" id="eventLogList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 2: YAPAY ZEKA TEST LABORATUVARI ==================== -->
+    <section id="tab-lab" class="tab-panel">
+      <div class="lab-grid">
+        <!-- SOL: 6 Parametreli Slider Kontrolleri -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">🎛️ Manuel Sensör Simülasyonu (Gelişmiş Gradio v2 Muadili)</div>
+          </div>
+          <div class="panel-body">
+            <div style="font-size:0.78rem; color:var(--text-secondary); margin-bottom:10px;">
+              Hızlı test profilleri (tek tıkla doldur):
+            </div>
+            <div class="preset-pills" id="labPresets">
+              <button class="btn btn-sm" data-preset="normal">🟢 Normal Gündüz</button>
+              <button class="btn btn-sm" data-preset="mnf">🌙 Gece 03:00 Gizli Kaçak</button>
+              <button class="btn btn-sm" data-preset="burst">💥 Kritik Patlak</button>
+              <button class="btn btn-sm" data-preset="peak">🚿 Akşam 19:00 Pik</button>
+              <button class="btn btn-sm" data-preset="fault">🔧 Kopuk Sensör</button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <label for="slPressure">1. Hat Basıncı (Bar)</label>
+                <span class="slider-val mono" id="valPressure">4.50 Bar</span>
+              </div>
+              <input type="range" id="slPressure" min="0" max="7" step="0.05" value="4.5" />
+              <div class="slider-hint">Normal çalışma bandı: 3.8 – 5.2 Bar. Patlakta hızla &lt; 2.8 Bar'a çöker.</div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <label for="slFlow">2. Su Debisi (L/sn)</label>
+                <span class="slider-val mono" id="valFlow">50.0 L/sn</span>
+              </div>
+              <input type="range" id="slFlow" min="0" max="140" step="0.5" value="50" />
+              <div class="slider-hint" id="labExpectedFlowHint">Seçili saat için beklenen normal debi: ~48 L/sn</div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <label for="slAcoustic">3. Akustik Boru Titreşimi / Gürültü (dB)</label>
+                <span class="slider-val mono" id="valAcoustic">31.0 dB</span>
+              </div>
+              <input type="range" id="slAcoustic" min="15" max="95" step="0.5" value="31" />
+              <div class="slider-hint">Normal: 20–40 dB • Gizli Sızıntı: 48–65 dB • Boru Patlağı: 70–95 dB.</div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <label for="slHour">4. Günün Saati (MNF Analizi)</label>
+                <span class="slider-val mono" id="valHour">14:00</span>
+              </div>
+              <input type="range" id="slHour" min="0" max="23" step="1" value="14" />
+              <div class="slider-hint">01:00–05:00 arası yüksek debi gece kaçağına; 18:00–21:00 arası normal pik tüketime işaret eder.</div>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-top">
+                <label for="slDeltaQ">5. Üst–Alt Sensör Kütle Farkı ΔQ (L/sn)</label>
+                <span class="slider-val mono" id="valDeltaQ">+0.5 L/sn</span>
+              </div>
+              <input type="range" id="slDeltaQ" min="-25" max="65" step="0.5" value="0.5" />
+              <div class="slider-hint">Q_giriş − Q_çıkış pozitif büyüyorsa boru arasında su toprağa kaçıyordur.</div>
+            </div>
+
+            <div class="slider-group" style="margin-bottom:0;">
+              <div class="slider-top">
+                <label for="slAge">6. Boru Yaşı (Yıl)</label>
+                <span class="slider-val mono" id="valAge">16 Yıl</span>
+              </div>
+              <input type="range" id="slAge" min="1" max="50" step="1" value="16" />
+              <div class="slider-hint">25+ yıllık dökme demir / asbestli borularda sızıntı riski katlanır.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SAĞ: Canlı v2 + v1 Karar Çıktısı & 2D Karar Sınırı -->
+        <div>
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">🤖 100 Karar Ağacı Canlı Tahmin &amp; Maliyet Etkisi</div>
+              <span class="version-pill mono" id="labLatency">&lt; 1 ms</span>
+            </div>
+            <div class="panel-body">
+              <div class="rf-box">
+                <div class="rf-header">
+                  <span id="labV2Badge" class="pred-badge normal">🟢 Normal Akış</span>
+                  <span class="mono" style="font-weight:700;" id="labV2Conf">Güven: %100</span>
+                </div>
+                <div class="vote-bars" id="labVoteBars"></div>
+                <ul class="xai-list" id="labXaiList"></ul>
+              </div>
+
+              <div class="v1v2-strip">
+                <div class="v1v2-title">⚖️ Aynı Ölçümde Eski v1 vs Yeni v2 Sonucu</div>
+                <div class="v1v2-cols">
+                  <div class="v1v2-item">
+                    <span style="color:var(--text-muted);">Eski v1 (Sadece Basınç &amp; Debi)</span>
+                    <strong id="labV1Text">—</strong>
+                  </div>
+                  <div class="v1v2-item">
+                    <span style="color:var(--cyan);">Tahmini Günlük / Aylık Su Kaybı</span>
+                    <strong class="mono" id="labCostImpact">0 m³/gün • 0 TL</strong>
+                  </div>
+                </div>
+                <div class="v1v2-verdict" id="labActionAdvice">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel heatmap-wrap">
+            <div class="panel-header">
+              <div class="panel-title">🗺️ Gerçek 2D Random Forest Karar Sınırı (Basınç × Debi)</div>
+              <span style="font-size:0.75rem; color:var(--text-secondary);">Beyaz artı: mevcut slider noktanız</span>
+            </div>
+            <div class="panel-body">
+              <canvas id="decisionBoundaryCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 3: MODEL PERFORMANSI & v1→v2 ==================== -->
+    <section id="tab-perf" class="tab-panel">
+      <div class="scenario-bar">
+        <div class="scenario-row">
+          <div>
+            <div class="scenario-label">🧠 Gerçek Tarayıcı-İçi Model Eğitimi (%80 Eğitim / %20 Test)</div>
+            <div style="font-size:0.83rem; color:var(--text-secondary); margin-top:4px;" id="perfTrainBanner">
+              1.600 fizik-tabanlı örnek üzerinde 100 CART karar ağacı eğitildi.
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btnRetrain">🔄 Yeni Seed ile Canlı Yeniden Eğit</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card" style="--accent:#10b981;">
+          <div class="kpi-title">Yeni v2 Test Doğruluğu (4 Sınıf)</div>
+          <div class="kpi-value mono" id="perfV2Acc">—</div>
+          <div class="kpi-sub">Macro F1: <strong class="mono" id="perfV2F1">—</strong> (320 bağımsız test örneği)</div>
+        </div>
+        <div class="kpi-card" style="--accent:#f59e0b;">
+          <div class="kpi-title">Eski v1 Test Doğruluğu (2 Parametre)</div>
+          <div class="kpi-value mono" id="perfV1Acc">—</div>
+          <div class="kpi-sub">Sensör arızası ve akşam pikinde yüksek hata riski</div>
+        </div>
+        <div class="kpi-card" style="--accent:#a855f7;">
+          <div class="kpi-title">Sensör Arızasında Yanlış Alarm</div>
+          <div class="kpi-value mono" id="perfFaultFp">—</div>
+          <div class="kpi-sub" id="perfFaultFpSub">Eski v1 vs Yeni v2 kıyaslaması</div>
+        </div>
+        <div class="kpi-card" style="--accent:#38bdf8;">
+          <div class="kpi-title">Gizli Sızıntı Yakalama (Recall)</div>
+          <div class="kpi-value mono" id="perfMinorRecall">—</div>
+          <div class="kpi-sub" id="perfMinorRecallSub">Gece MNF &amp; akustik destekli erken tespit</div>
+        </div>
+      </div>
+
+      <div class="perf-grid">
+        <!-- 4x4 Karmaşıklık Matrisi -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">📋 4×4 Karmaşıklık Matrisi (Confusion Matrix — Test Seti)</div>
+          </div>
+          <div class="panel-body">
+            <div style="overflow-x:auto;">
+              <table class="scada-table" id="cmTable"></table>
+            </div>
+            <div style="margin-top:14px; overflow-x:auto;">
+              <table class="scada-table" id="classMetricsTable"></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Özellik Önem Skorları + Karar Ağacı İnceleyici -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">⚖️ Özellik Önem Dereceleri (Gini Azalması — 100 Ağaç)</div>
+            </div>
+            <div class="panel-body">
+              <div class="vote-bars" id="featureImportanceBars"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">🌳 Gerçek Karar Ağacı Kural İnceleyici (XAI)</div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <label for="treeSelect" style="font-size:0.78rem; color:var(--text-secondary);">Ağaç:</label>
+                <input type="number" id="treeSelect" min="1" max="100" value="1" class="mono" style="width:68px; padding:4px 8px; border-radius:6px; background:var(--bg-card); border:1px solid var(--border); color:#fff;" />
+                <span style="font-size:0.76rem; color:var(--text-muted);">/ 100</span>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="tree-viewer" id="treeViewer"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 4: MİMARİ, DONANIM & DERS SUNUMU ==================== -->
+    <section id="tab-pres" class="tab-panel">
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-header">
+          <div class="panel-title">🏗️ Uçtan Uca 5 Katmanlı Akıllı Su Şebekesi Mimarisi</div>
+          <span class="version-pill">BSM • Mühendisliğe Giriş Final Sunumu</span>
+        </div>
+        <div class="panel-body">
+          <div class="arch-flow">
+            <div class="arch-card">
+              <div class="arch-step">Katman 1 • Saha</div>
+              <h3>Akıllı IoT Sensörler</h3>
+              <p>Hat basıncı (Bar), ultrasonik debi (L/sn), boru üstü piezo akustik sensör (dB) ve motorlu izolasyon vanaları (DMA giriş/çıkış).</p>
+            </div>
+            <div class="arch-card">
+              <div class="arch-step">Katman 2 • İletişim</div>
+              <h3>LoRaWAN / NB-IoT</h3>
+              <p>Yer altı rögarlarında düşük güç tüketen (5+ yıl pil) uzun menzilli LPWAN haberleşme ve MQTT/TLS şifreli veri iletimi.</p>
+            </div>
+            <div class="arch-card">
+              <div class="arch-step">Katman 3 • Doğrulama</div>
+              <h3>Kütle Dengesi &amp; Edge</h3>
+              <p>Üst-alt sensör debi farkı (ΔQ) hesaplanır; internet kesilse bile saha mikrodenetleyicisi yerel tamponda veriyi saklar.</p>
+            </div>
+            <div class="arch-card">
+              <div class="arch-step">Katman 4 • Yapay Zeka</div>
+              <h3>100-Ağaç Random Forest</h3>
+              <p>6 parametreyi &lt; 1 ms içinde analiz ederek Normal, Gizli Sızıntı, Boru Patlağı ve Sensör Arızası sınıflarını güven skoruyla ayırır.</p>
+            </div>
+            <div class="arch-card">
+              <div class="arch-step">Katman 5 • Operasyon</div>
+              <h3>SCADA &amp; Ring Besleme</h3>
+              <p>Patlak noktasını haritada işaretler, motorlu vanayla kaçağı keser ve Hastane gibi kritik aboneleri Ring yedek hattan besler.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="perf-grid" style="margin-top:0; margin-bottom:16px;">
+        <!-- v1 -> v2 Gelişim Tablosu -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">🚀 v1 → v2 Mühendislik Evrimi (Neleri Geliştirdik?)</div>
+          </div>
+          <div class="panel-body" style="overflow-x:auto;">
+            <table class="scada-table">
+              <thead>
+                <tr>
+                  <th>Özellik</th>
+                  <th>İlk Sürüm (v1)</th>
+                  <th>Geliştirilmiş Sürüm (v2)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Girdi Sayısı</strong></td>
+                  <td>2 (Basınç, Debi)</td>
+                  <td><strong style="color:#34d399;">6</strong> (+ Akustik dB, Saat/MNF, Kütle ΔQ, Boru Yaşı)</td>
+                </tr>
+                <tr>
+                  <td><strong>Sınıflandırma</strong></td>
+                  <td>2 Sınıf (Normal / Tehlike)</td>
+                  <td><strong style="color:#34d399;">4 Sınıf</strong> (Normal / Gizli Sızıntı / Patlak / Sensör Arızası)</td>
+                </tr>
+                <tr>
+                  <td><strong>Yanlış Alarm Koruması</strong></td>
+                  <td>Yok (akşam pikinde hata)</td>
+                  <td>Diurnal saat eğrisi + çapraz sensör doğrulama</td>
+                </tr>
+                <tr>
+                  <td><strong>Arayüz &amp; Görselleştirme</strong></td>
+                  <td>Basit 2 slider'lı Gradio</td>
+                  <td>5 DMA'lı Canlı SCADA Dijital İkiz + Osiloskop + 2D Sınır</td>
+                </tr>
+                <tr>
+                  <td><strong>Acil Müdahale</strong></td>
+                  <td>Yalnızca metin uyarısı</td>
+                  <td>Motorlu vana izolasyonu + Hastane Ring yedek hattı</td>
+                </tr>
+                <tr>
+                  <td><strong>Ekonomik Etki</strong></td>
+                  <td>Hesaplanmıyordu</td>
+                  <td>Canlı kayıp m³, TL, kWh, CO₂ ve kurtarılan hane hesabı</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Prototip vs Belediye Maliyet Tablosu -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">🔧 Donanım Seçimi: Laboratuvar Prototipi vs Belediye Sahası</div>
+          </div>
+          <div class="panel-body" style="overflow-x:auto;">
+            <table class="scada-table">
+              <thead>
+                <tr>
+                  <th>Bileşen</th>
+                  <th>Üniversite Prototipi (~3.500 TL)</th>
+                  <th>Gerçek Belediye DMA İstasyonu</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Kontrolcü</strong></td>
+                  <td>ESP32-S3 (Wi-Fi / BLE)</td>
+                  <td>Endüstriyel IP68 RTU / LoRaWAN Gateway</td>
+                </tr>
+                <tr>
+                  <td><strong>Basınç Sensörü</strong></td>
+                  <td>G1/4 0–1.2 MPa Transdüser</td>
+                  <td>4–20 mA Paslanmaz Piezorezistif Sensör</td>
+                </tr>
+                <tr>
+                  <td><strong>Debi Sensörü</strong></td>
+                  <td>YF-S201 Hall-Effect Debimetre</td>
+                  <td>Kelepçeli Ultrasonik / Elektromanyetik Debimetre</td>
+                </tr>
+                <tr>
+                  <td><strong>Akustik Sensör</strong></td>
+                  <td>Piezo Titreşim + MAX9814 Mikrofon</td>
+                  <td>Hidrofon / Korelatör Akustik Kayıt Cihazı</td>
+                </tr>
+                <tr>
+                  <td><strong>Vana Aktüatörü</strong></td>
+                  <td>12V Motorlu Küresel / Solenoid Vana</td>
+                  <td>SCADA Kontrollü PRV &amp; Motorlu Kelebek Vana</td>
+                </tr>
+                <tr>
+                  <td><strong>Geri Dönüş (ROI)</strong></td>
+                  <td>Canlı masaüstü demo düzeneği</td>
+                  <td>Tek bir ana patlağı 12 saat erken keserek kendini amorti eder</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hoca Ne Sorabilir? Sözlü Savunma Kartları -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">🎓 Final Sunumu &amp; Sözlü Savunma — Hoca Ne Sorabilir?</div>
+        </div>
+        <div class="panel-body">
+          <div class="qa-grid">
+            <details class="qa-card" open>
+              <summary>1. İlk sürümdeki 2 parametre (Basınç + Debi) neden yetmedi?</summary>
+              <p>Akşam 19:00'da şehirde herkes su kullandığında debi 75+ L/sn'ye çıkar; sadece basınç-debi bakan sistem bunu patlak sanıp yanlış alarm verir. Tam tersi gece 03:00'te 15 L/sn'lik gizli sızıntı normal gündüz debisinin altında kaldığı için gözden kaçar. Saat (MNF), akustik boru sesi (dB) ve üst-alt sensör kütle farkı (ΔQ) eklenerek bu iki kör nokta tamamen kapatıldı.</p>
+            </details>
+            <details class="qa-card" open>
+              <summary>2. Neden Random Forest kullandınız, Derin Öğrenme neden seçmediniz?</summary>
+              <p>Tablosal sensör verilerinde (6 sayısal özellik) 100 karar ağaçlı Random Forest aşırı öğrenmeye (overfitting) karşı çok dirençlidir, gürültülü sensör verisinde yüksek kararlılık sunar, &lt; 1 ms içinde düşük donanımda (Edge/RTU) çalışır ve en önemlisi her kararını "hangi özellik hangi eşiği geçti" şeklinde açıklayabilir (Explainable AI).</p>
+            </details>
+            <details class="qa-card">
+              <summary>3. Bir sensör bozulursa sistem yanlışlıkla tüm mahallenin suyunu keser mi?</summary>
+              <p>Hayır. Sistem 4. sınıf olarak <strong>Sensör Arızası</strong> tanıyacak şekilde eğitildi. Bir basınç sensörü 0.2 Bar raporlasa bile boruda akustik tıslama yoksa ve komşu sensörle kütle dengesi (ΔQ ≈ 0) tutuyorsa, sistem bunu "Çapraz Doğrulama Uyarısı: Sensör Arızası" diye işaretler ve otomatik vana kapatmayı bloklar.</p>
+            </details>
+            <details class="qa-card">
+              <summary>4. Patlak nedeniyle vana kapatılınca hastane susuz kalmıyor mu?</summary>
+              <p>Belediye şebekelerindeki gerçek <strong>Ring (Çevrim) Topolojisi</strong> uygulandı. DMA-2 (OSB) hattında patlak çıktığında V2 ve V4 kapatılarak patlak izole edilir; aynı anda V6 Ring Bypass Vanası açılarak DMA-1 Şehir Merkezi üzerinden Devlet Hastanesi'ne (DMA-3) kesintisiz su yönlendirilir.</p>
+            </details>
+            <details class="qa-card">
+              <summary>5. Gerçek belediye verisi olmadan modeli nasıl eğittiniz?</summary>
+              <p>Belediye SCADA verileri güvenlik ve gizlilik nedeniyle halka kapalı olduğundan, hidrolik mühendislik ilkelerine dayalı (24 saatlik diurnal tüketim eğrisi, Hazen-Williams sürtünme basınç düşüşü, Torricelli kaçak akışı ve Gaussian sensör gürültüsü) 1.600 örneklik fizik-tabanlı veri seti oluşturuldu. Aynı yapı gerçek belediye CSV/SQL verisi bağlandığında kod değiştirmeden yeniden eğitilebilir.</p>
+            </details>
+            <details class="qa-card">
+              <summary>6. Python / Google Colab sürümü de var mı?</summary>
+              <p>Evet! Proje klasöründeki <code>Akilli_Su_Sebekesi_v2_Colab.ipynb</code> dosyası aynı 6 özellik ve 4 sınıflı modeli <code>scikit-learn</code> (RandomForest + GradientBoosting kıyaslaması) ve güncel <strong>Gradio v2</strong> arayüzüyle Google Colab'da tek tıkla çalıştırır.</p>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODÜLER KLASİK SCRIPTLER (file:// üzerinden çift tıklamayla CORS hatasız çalışır!) -->
+  <script src="js/rf-engine.js"></script>
+  <script src="js/network-sim.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
